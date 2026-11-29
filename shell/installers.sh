@@ -12,6 +12,23 @@
 # _npm_global_install come from workbench-core's Core API
 # (lib/core/installers-common.sh) — not duplicated here.
 
+# _security_brew_missing [<what needs it>] — the stop message for a macOS
+# install that needs Homebrew. `wb tools install brew` comes from
+# workbench-distro (workbench-core D134), so it is named only on a host that
+# has it; anywhere else the message links Homebrew. workbench_tools_lookup is
+# core's own tool registry lookup, and is absent when this file is sourced
+# outside `wb tools`. The optional argument says what needs Homebrew
+# ("Bitwarden CLI"), for the one site that names it.
+_security_brew_missing() {
+    local for_what=""
+    [[ -n "${1:-}" ]] && for_what=" for $1"
+    if command -v workbench_tools_lookup &>/dev/null && workbench_tools_lookup brew &>/dev/null; then
+        log_error "brew is required on macOS${for_what}. Install it with: wb tools install brew"
+    else
+        log_error "brew is required on macOS${for_what}. Install Homebrew from https://brew.sh, then run this again."
+    fi
+}
+
 # 1Password Linux packaging key (rsa4096, created 2017-05-18, expires
 # 2032-05-16; uid "Code signing for 1Password <codesign@1password.com>").
 # Confirmed by Graham on 2026-10-02 by running `gpg --show-keys
@@ -82,7 +99,7 @@ install-cosign() {
     command -v curl &>/dev/null || { log_error "curl is required"; return 1; }
 
     if [[ "${WORKBENCH_OS}" == "Mac" ]]; then
-        command -v brew &>/dev/null || { log_error "brew is required on macOS"; return 1; }
+        command -v brew &>/dev/null || { _security_brew_missing; return 1; }
         if brew list cosign &>/dev/null; then brew upgrade cosign; else brew install cosign; fi
         return $?
     fi
@@ -191,7 +208,7 @@ _trivy-install-linux() {
 }
 
 _trivy-install-mac() {
-    command -v brew &>/dev/null || { log_error "brew required on macOS"; return 1; }
+    command -v brew &>/dev/null || { _security_brew_missing; return 1; }
     if command -v trivy &>/dev/null; then
         brew upgrade trivy
     else
@@ -349,7 +366,7 @@ install-bw-cli() {
             if command -v brew &>/dev/null; then
                 brew install bitwarden-cli
             else
-                log_error "Homebrew required on macOS for Bitwarden CLI"
+                _security_brew_missing "Bitwarden CLI"
                 return 1
             fi
             ;;
@@ -501,7 +518,7 @@ _1password-install-arch() {
 }
 
 _1password-install-mac() {
-    command -v brew &>/dev/null || { log_error "Homebrew required on macOS"; return 1; }
+    command -v brew &>/dev/null || { _security_brew_missing; return 1; }
     if command -v 1password &>/dev/null; then
         brew upgrade --cask 1password
     else
@@ -613,7 +630,7 @@ _op-install-suse() {
 }
 
 _op-install-mac() {
-    command -v brew &>/dev/null || { log_error "Homebrew required on macOS"; return 1; }
+    command -v brew &>/dev/null || { _security_brew_missing; return 1; }
     if command -v op &>/dev/null; then
         brew upgrade --cask 1password-cli
     else
@@ -958,7 +975,7 @@ install-sonar-scanner() {
     log_info "Installing or updating sonar-scanner..."
     case "${WORKBENCH_OS}" in
         Mac)
-            command -v brew &>/dev/null || { log_error "brew is required on macOS"; return 1; }
+            command -v brew &>/dev/null || { _security_brew_missing; return 1; }
             if brew list sonar-scanner &>/dev/null; then brew upgrade sonar-scanner; else brew install sonar-scanner; fi \
                 || return 1
             ;;
