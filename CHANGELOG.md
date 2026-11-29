@@ -4,6 +4,14 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Installing `cosign`, `trivy`, `bw-cli`, `1password`, `op-cli` or
+  `sonar-scanner` on a Mac without Homebrew now says how to get it.** The stop
+  used to read only "brew is required on macOS" (or "Homebrew required on
+  macOS"). On a host that has workbench-distro it now names
+  `wb tools install brew`; anywhere else it links https://brew.sh.
+
 ## [1.2.0] - 2026-11-23
 
 ### Added
