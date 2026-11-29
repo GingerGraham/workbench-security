@@ -4,6 +4,8 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-29
+
 ### Changed
 
 - **Installing `cosign`, `trivy`, `bw-cli`, `1password`, `op-cli` or
