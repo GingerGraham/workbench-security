@@ -1,0 +1,19 @@
+name: Dependabot Auto-merge
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  automerge:
+    # Dependabot's own PRs only; the reusable workflow decides which of
+    # those qualify (workbench-core group, not major). Pinned to a core
+    # release tag (workbench-core D78); Dependabot bumps it with the rest.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: GingerGraham/workbench-core/.github/workflows/module-dependabot-automerge.yml@v2.37.2
