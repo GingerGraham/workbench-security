@@ -35,7 +35,8 @@
       engine, `workbench-core`'s
       [`docs/decisions-log.md`](https://github.com/GingerGraham/workbench-core/blob/main/docs/decisions-log.md)
       has been checked for an existing decision.
-- [ ] `README.md` updated if behaviour changed.
+- [ ] `README.md` and `docs/` updated if behaviour changed, and `docs/reference.md` if a
+      function, alias, installer or setting changed.
 
 ## How was this tested?
 
