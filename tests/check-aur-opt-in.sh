@@ -35,6 +35,13 @@ mkdir -p "${STUBS}"
 for c in yay git makepkg gpg curl; do
     printf '#!/usr/bin/env bash\necho "%s $*" >> "%s"\nexit 0\n' "${c}" "${CALLS}" > "${STUBS}/${c}"
 done
+# The install-route probes install-bitwarden makes first (workbench-core D148:
+# an existing install is updated, not installed again). Each says "not
+# installed", so the Bitwarden cases below are fresh installs whatever this
+# host has.
+for c in flatpak snap dpkg-query rpm pacman; do
+    printf '#!/usr/bin/env bash\nexit 1\n' > "${STUBS}/${c}"
+done
 # git clone <url> <dir>: creates <dir>, as a clone would.
 # shellcheck disable=SC2016  # expands in the stub, not here
 printf '#!/usr/bin/env bash\necho "git $*" >> "%s"\nmkdir -p "${@: -1}"\n' "${CALLS}" > "${STUBS}/git"
@@ -125,6 +132,9 @@ else
     fail "no yay -S bitwarden-bin hint: $(tr '\n' ';' < "${CALLS}")"
 fi
 
+# The AppImage the case above installed is an existing install now: remove
+# it, so this one is a fresh install as well.
+rm -f "${HOME}/Applications/Bitwarden.AppImage"
 : > "${CALLS}"
 WORKBENCH_ALLOW_AUR=true install-bitwarden >/dev/null 2>&1
 if grep -qx 'yay -S --noconfirm bitwarden-bin' "${CALLS}" && ! grep -q '^fetch_verified' "${CALLS}"; then
