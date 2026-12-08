@@ -61,3 +61,9 @@ than silently reinterpreting one of these away:
   run on `main`; a red one is yours to fix.
 - **No Windows/PowerShell support** — out of scope by design, same as
   `workbench-core`.
+- `README.md` and `docs/*.md` are user documentation, readable in the
+  shell through `wb module docs` and published outside GitHub. Follow
+  `CONTRIBUTING.md` "Documentation": no decision numbers, Core API names
+  or design history in them (those go in `docs/dev/`), links out of the
+  repo are absolute, and a change to a function, alias, installer or
+  setting updates `docs/reference.md` in the same change.
