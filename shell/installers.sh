@@ -265,91 +265,396 @@ _bitwarden_desktop_pattern() {
     esac
 }
 
-install-bitwarden() {
-    log_info "Installing or updating Bitwarden..."
-    [[ -z "${PACKAGE_MANAGER:-}" ]] && { detect-package-manager || return 1; }
+# ── Bitwarden desktop: install routes ────────────────────────────────────────
+# workbench-core D148. Bitwarden desktop can be installed several ways, and
+# an update must follow the way(s) it is already installed: preferring
+# Flathub for a fresh install must never add a second copy beside an
+# existing .deb/.rpm/AppImage.
 
-    local elevation_cmd="" temp_dir
-    if [[ "${PACKAGE_MANAGER}" != "brew" ]]; then
-        sudo-test || { log_error "Administrator privileges required"; return 1; }
-        elevation_cmd="$(get-elevation-command)" || return 1
+_BITWARDEN_FLATPAK_ID="com.bitwarden.desktop"
+# Package names as the packages carry them: Bitwarden's own .deb/.rpm and
+# Arch's extra/bitwarden share one; the AUR build is bitwarden-bin.
+_BITWARDEN_PKG_NAME="bitwarden"
+_BITWARDEN_AUR_NAME="bitwarden-bin"
+# Where polkit reads action policies. A plain assignment, not a setting:
+# tests/check-bitwarden-routes.sh points it at a temp directory.
+_BITWARDEN_POLKIT_DIR="/usr/share/polkit-1/actions"
+
+# _bitwarden_routes
+# Prints every way Bitwarden desktop is installed here, one word per line:
+#   flatpak-user, flatpak-system  Flathub app, per scope
+#   snap                          the snap (snapd updates it)
+#   deb, rpm                      Bitwarden's release package
+#   aur                           bitwarden-bin from the AUR
+#   pacman                        bitwarden from Arch's own repositories
+#   appimage                      ~/Applications/Bitwarden.AppImage (the
+#                                 file install-bitwarden writes)
+#   cask                          the Homebrew cask (macOS)
+#   app                           a Bitwarden.app Homebrew doesn't manage
+#                                 (Mac App Store, or installed by hand)
+# Prints nothing when it isn't installed. Always returns 0.
+_bitwarden_routes() {
+    if [[ "${WORKBENCH_OS:-}" == "Mac" ]]; then
+        if command -v brew >/dev/null 2>&1 && brew list --cask bitwarden >/dev/null 2>&1; then
+            echo "cask"
+        elif [[ -d "/Applications/Bitwarden.app" || -d "${HOME}/Applications/Bitwarden.app" ]]; then
+            echo "app"
+        fi
+        return 0
     fi
-    temp_dir="$(mktemp -d)"
 
-    case "${PACKAGE_MANAGER}" in
+    if command -v flatpak >/dev/null 2>&1; then
+        if flatpak info --user "${_BITWARDEN_FLATPAK_ID}" >/dev/null 2>&1; then
+            echo "flatpak-user"
+        fi
+        if flatpak info --system "${_BITWARDEN_FLATPAK_ID}" >/dev/null 2>&1; then
+            echo "flatpak-system"
+        fi
+    fi
+    if command -v snap >/dev/null 2>&1 && snap list bitwarden >/dev/null 2>&1; then
+        echo "snap"
+    fi
+    # shellcheck disable=SC2016 # ${Status} is dpkg-query's format field, not ours
+    if command -v dpkg-query >/dev/null 2>&1 \
+        && dpkg-query -W -f='${Status}' "${_BITWARDEN_PKG_NAME}" 2>/dev/null | grep -q 'ok installed'; then
+        echo "deb"
+    fi
+    if command -v rpm >/dev/null 2>&1 && rpm -q "${_BITWARDEN_PKG_NAME}" >/dev/null 2>&1; then
+        echo "rpm"
+    fi
+    if command -v pacman >/dev/null 2>&1; then
+        # AUR first, and only one of the two: bitwarden-bin provides
+        # `bitwarden`, so a query by that name could match it as well.
+        if pacman -Q "${_BITWARDEN_AUR_NAME}" >/dev/null 2>&1; then
+            echo "aur"
+        elif pacman -Q "${_BITWARDEN_PKG_NAME}" >/dev/null 2>&1; then
+            echo "pacman"
+        fi
+    fi
+    if [[ -x "${HOME}/Applications/Bitwarden.AppImage" ]]; then
+        echo "appimage"
+    fi
+    return 0
+}
+
+# installed-bitwarden — 0 when Bitwarden desktop is installed any way
+# _bitwarden_routes can see, 1 when it isn't (workbench-core D43, D148).
+installed-bitwarden() {
+    [[ -n "$(_bitwarden_routes)" ]]
+}
+
+# _bitwarden_flathub_configured — 0 when a flathub remote exists in either
+# scope. Same check as workbench-desktop's _desktop_flathub_configured;
+# duplicated so this module doesn't depend on that one.
+_bitwarden_flathub_configured() {
+    flatpak remote-list --user 2>/dev/null | grep -q 'flathub' && return 0
+    flatpak remote-list --system 2>/dev/null | grep -q 'flathub'
+}
+
+# _bitwarden_flatpak_install
+# Installs the Flathub app, user scope first, then system. The scope is
+# explicit: with a flathub remote in both scopes, an unscoped `flatpak
+# install` is ambiguous and fails. Never adds a remote — the caller has
+# checked Flathub is there. Then sets up biometric unlock.
+_bitwarden_flatpak_install() {
+    if ! flatpak install -y --user flathub "${_BITWARDEN_FLATPAK_ID}" 2>/dev/null; then
+        flatpak install -y --system flathub "${_BITWARDEN_FLATPAK_ID}" || return 1
+    fi
+    _bitwarden_flatpak_polkit
+}
+
+# _bitwarden_flatpak_polkit
+# Gives the Flathub app biometric unlock ("Unlock with system
+# authentication"). The app checks for the polkit action
+# com.bitwarden.Bitwarden.unlock. A native install writes that policy itself
+# (through pkexec) when the setting is first turned on; the Flatpak can't,
+# because its sandbox can't write /usr/share, so Bitwarden's help asks the
+# user to install it by hand. This installs the same file, with the same
+# content the app embeds (apps/desktop/src/key-management/biometrics/
+# native-v2/os-biometrics-linux.service.ts in bitwarden/clients), from
+# here rather than downloaded from a branch.
+#
+# Skips when polkit already knows the action (whoever installed it). Never
+# replaces an existing policy file. Without elevation it warns with the
+# commands to run and returns 0: the app itself is installed and works,
+# only biometric unlock is missing. (workbench-core D148)
+_bitwarden_flatpak_polkit() {
+    local policy="${_BITWARDEN_POLKIT_DIR}/com.bitwarden.Bitwarden.policy"
+    local action="com.bitwarden.Bitwarden.unlock"
+    local elevation_cmd temp_file
+
+    if command -v pkaction >/dev/null 2>&1; then
+        if pkaction --action-id "${action}" >/dev/null 2>&1; then
+            log_info "Bitwarden biometric unlock: polkit already has ${action}"
+            _bitwarden_biometrics_next_steps
+            return 0
+        fi
+    elif [[ -e "${policy}" ]]; then
+        log_info "Bitwarden biometric unlock: ${policy} is already there"
+        _bitwarden_biometrics_next_steps
+        return 0
+    fi
+    if [[ -e "${policy}" ]]; then
+        log_warn "Bitwarden biometric unlock: ${policy} exists but polkit doesn't list ${action}. Leaving the file alone; check it, or remove it and run this again."
+        return 0
+    fi
+    if [[ ! -d "${_BITWARDEN_POLKIT_DIR}" ]]; then
+        log_warn "Bitwarden biometric unlock needs polkit, and ${_BITWARDEN_POLKIT_DIR} isn't here. Skipping."
+        return 0
+    fi
+
+    if ! sudo-test || ! elevation_cmd="$(get-elevation-command)"; then
+        log_warn "Bitwarden biometric unlock needs a polkit policy installed as root. Without administrator rights here, see https://bitwarden.com/help/biometrics/ (Linux, Flatpak) for the commands."
+        return 0
+    fi
+
+    temp_file="$(mktemp)"
+    command cat > "${temp_file}" <<'POLICY'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+
+<policyconfig>
+    <action id="com.bitwarden.Bitwarden.unlock">
+      <description>Unlock Bitwarden</description>
+      <message>Authenticate to unlock Bitwarden</message>
+      <defaults>
+        <allow_any>no</allow_any>
+        <allow_inactive>no</allow_inactive>
+        <allow_active>auth_self</allow_active>
+      </defaults>
+    </action>
+</policyconfig>
+POLICY
+    log_info "Bitwarden biometric unlock: installing the polkit policy ${policy} (needs administrator rights)"
+    if ! ${elevation_cmd} install -m 0644 -o root -g root "${temp_file}" "${policy}"; then
+        rm -f "${temp_file}"
+        log_warn "Could not install ${policy}; biometric unlock stays off. Bitwarden itself is installed."
+        return 0
+    fi
+    rm -f "${temp_file}"
+    # SELinux: give the file its default label for that directory (usr_t on
+    # Fedora), which is what Bitwarden's own chcon sets by hand.
+    if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled && command -v restorecon >/dev/null 2>&1; then
+        ${elevation_cmd} restorecon "${policy}" \
+            || log_warn "restorecon failed on ${policy}; check its SELinux label"
+    fi
+    _bitwarden_biometrics_next_steps
+    return 0
+}
+
+# _bitwarden_biometrics_next_steps — what the user still does in the app;
+# none of it is a file workbench can set.
+_bitwarden_biometrics_next_steps() {
+    echo
+    echo "  To use biometric unlock in Bitwarden:"
+    echo "    1. Settings > Security: turn on 'Unlock with system authentication'."
+    echo "    2. Unlock once with your master password or PIN after each app start."
+    echo "    3. Browser extension (optional): Settings > Account security >"
+    echo "       'Synchronize unlock with desktop', with the app open and unlocked."
+    echo
+}
+
+# _bitwarden_install_deb — the verified release .deb, through dpkg/apt.
+_bitwarden_install_deb() {
+    local elevation_cmd temp_dir deb_pattern rc
+    sudo-test || { log_error "Administrator privileges required"; return 1; }
+    elevation_cmd="$(get-elevation-command)" || return 1
+    deb_pattern="$(_bitwarden_desktop_pattern deb)" || return 1
+    temp_dir="$(mktemp -d)"
+    _bitwarden_desktop_fetch_verified "${deb_pattern}" "${temp_dir}/bitwarden.deb" || { rm -rf "${temp_dir}"; return 1; }
+    ${elevation_cmd} dpkg -i "${temp_dir}/bitwarden.deb" || true
+    ${elevation_cmd} apt-get install -f -y
+    rc=$?
+    rm -rf "${temp_dir}"
+    return "${rc}"
+}
+
+# _bitwarden_install_rpm — the verified release .rpm, through dnf/yum/zypper.
+_bitwarden_install_rpm() {
+    local elevation_cmd temp_dir rpm_pattern rc
+    case "${PACKAGE_MANAGER:-}" in
+        dnf|yum|zypper) ;;
+        *)
+            log_error "Bitwarden's .rpm needs dnf, yum or zypper; this host has ${PACKAGE_MANAGER:-no supported package manager}"
+            return 1
+            ;;
+    esac
+    sudo-test || { log_error "Administrator privileges required"; return 1; }
+    elevation_cmd="$(get-elevation-command)" || return 1
+    rpm_pattern="$(_bitwarden_desktop_pattern rpm)" || return 1
+    temp_dir="$(mktemp -d)"
+    _bitwarden_desktop_fetch_verified "${rpm_pattern}" "${temp_dir}/bitwarden.rpm" || { rm -rf "${temp_dir}"; return 1; }
+    ${elevation_cmd} "${PACKAGE_MANAGER}" install -y "${temp_dir}/bitwarden.rpm"
+    rc=$?
+    rm -rf "${temp_dir}"
+    return "${rc}"
+}
+
+# _bitwarden_install_appimage — the verified AppImage at
+# ~/Applications/Bitwarden.AppImage. Checked against the SHA-256 GitHub
+# publishes for the release asset, not fetched through the bitwarden.com
+# redirect. Needs no elevation.
+_bitwarden_install_appimage() {
+    local ai_pattern dest="${HOME}/Applications/Bitwarden.AppImage"
+    ai_pattern="$(_bitwarden_desktop_pattern appimage)" || return 1
+    mkdir -p "${HOME}/Applications"
+    _bitwarden_desktop_fetch_verified "${ai_pattern}" "${dest}" || return 1
+    chmod +x "${dest}"
+}
+
+# _bitwarden_native_install — a fresh install from Bitwarden's own release
+# packages (or the AUR, opted in), chosen by package manager.
+_bitwarden_native_install() {
+    case "${PACKAGE_MANAGER:-}" in
         apt)
-            local deb_pattern
-            deb_pattern="$(_bitwarden_desktop_pattern deb)" || { rm -rf "${temp_dir}"; return 1; }
-            _bitwarden_desktop_fetch_verified "${deb_pattern}" "${temp_dir}/bitwarden.deb" || { rm -rf "${temp_dir}"; return 1; }
-            ${elevation_cmd} dpkg -i "${temp_dir}/bitwarden.deb" || true
-            ${elevation_cmd} apt-get install -f -y
+            _bitwarden_install_deb
             ;;
-        dnf|yum)
-            if command -v flatpak &>/dev/null; then
-                # Signed by Flathub and published by Bitwarden — preferred on
-                # Fedora over an unsigned local rpm.
-                flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-                flatpak install -y flathub com.bitwarden.desktop
-            else
-                local rpm_pattern
-                rpm_pattern="$(_bitwarden_desktop_pattern rpm)" || { rm -rf "${temp_dir}"; return 1; }
-                _bitwarden_desktop_fetch_verified "${rpm_pattern}" "${temp_dir}/bitwarden.rpm" || { rm -rf "${temp_dir}"; return 1; }
-                ${elevation_cmd} "${PACKAGE_MANAGER}" install -y "${temp_dir}/bitwarden.rpm"
-            fi
-            ;;
-        zypper)
-            local rpm_pattern
-            rpm_pattern="$(_bitwarden_desktop_pattern rpm)" || { rm -rf "${temp_dir}"; return 1; }
-            _bitwarden_desktop_fetch_verified "${rpm_pattern}" "${temp_dir}/bitwarden.rpm" || { rm -rf "${temp_dir}"; return 1; }
-            ${elevation_cmd} zypper install -y "${temp_dir}/bitwarden.rpm"
+        dnf|yum|zypper)
+            _bitwarden_install_rpm
             ;;
         pacman)
             # AUR installs are opt-in (workbench-core D100): bitwarden-bin
             # is an unreviewed build script. Without the opt-in, use the
             # verified AppImage.
             if command -v yay &>/dev/null && [[ "${WORKBENCH_ALLOW_AUR:-false}" == "true" ]]; then
-                yay -S --noconfirm bitwarden-bin
+                yay -S --noconfirm "${_BITWARDEN_AUR_NAME}"
             else
                 if command -v yay &>/dev/null; then
-                    log_info "AUR installs are off (WORKBENCH_ALLOW_AUR) — installing the verified AppImage. For the AUR package instead, run: yay -S bitwarden-bin"
+                    log_info "AUR installs are off (WORKBENCH_ALLOW_AUR) — installing the verified AppImage. For the AUR package instead, run: yay -S ${_BITWARDEN_AUR_NAME}"
                 fi
-                mkdir -p "${HOME}/Applications"
-                # Verified against the SHA-256 GitHub publishes for the release
-                # asset, not fetched through the bitwarden.com redirect.
-                local ai_pattern
-                ai_pattern="$(_bitwarden_desktop_pattern appimage)" || { rm -rf "${temp_dir}"; return 1; }
-                _bitwarden_desktop_fetch_verified "${ai_pattern}" "${HOME}/Applications/Bitwarden.AppImage" || { rm -rf "${temp_dir}"; return 1; }
-                chmod +x "${HOME}/Applications/Bitwarden.AppImage"
+                _bitwarden_install_appimage
             fi
-            ;;
-        brew)
-            brew install --cask bitwarden
             ;;
         *)
-            if command -v flatpak &>/dev/null; then
-                flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-                flatpak install -y flathub com.bitwarden.desktop
-            else
-                log_error "No supported install method found"; rm -rf "${temp_dir}"; return 1
-            fi
+            log_error "No Bitwarden release package for ${PACKAGE_MANAGER:-this distro}. Set up flatpak with the Flathub remote (with workbench-desktop: wb tools install flatpak), then run this again."
+            return 1
             ;;
     esac
-
-    rm -rf "${temp_dir}"
-    log_info "Bitwarden installation complete"
 }
 
-# No installed-bitwarden predicate: the desktop app installs via five
-# divergent paths with no unifying signal — apt/dnf/zypper (.deb/.rpm,
-# binary plausibly `bitwarden`), pacman-via-yay (bitwarden-bin AUR
-# package), pacman-without-yay (an AppImage at
-# ~/Applications/Bitwarden.AppImage, never on PATH), a Homebrew CASK on
-# macOS (a .app bundle, not a PATH binary — `command -v` cannot see it),
-# and a Flatpak fallback (com.bitwarden.desktop, also never on PATH).
-# Unlike install-1password above, install-bitwarden never verifies its
-# own success either, so there's no existing check to mirror. Stays
-# unresponsive to `wb tools upgrade`; fully installable via `wb tools
-# install bitwarden`.
+# _bitwarden_fresh_install — Bitwarden isn't installed yet. macOS: the
+# Homebrew cask. Linux: WORKBENCH_BITWARDEN_SOURCE decides —
+#   auto (default)  Flathub when flatpak and a flathub remote are set up,
+#                   otherwise the release package
+#   flatpak         Flathub, or fail saying how to set it up
+#   native          the release package (or the AUR, opted in)
+_bitwarden_fresh_install() {
+    local source="${WORKBENCH_BITWARDEN_SOURCE:-auto}"
+
+    if [[ "${PACKAGE_MANAGER:-}" == "brew" ]]; then
+        if [[ "${source}" == "flatpak" ]]; then
+            log_warn "WORKBENCH_BITWARDEN_SOURCE=flatpak doesn't apply on macOS — using the Homebrew cask"
+        fi
+        brew install --cask bitwarden
+        return $?
+    fi
+
+    case "${source}" in
+        auto)
+            if command -v flatpak >/dev/null 2>&1 && _bitwarden_flathub_configured; then
+                log_info "Installing Bitwarden from Flathub. For Bitwarden's own package instead, set WORKBENCH_BITWARDEN_SOURCE=native in ~/.config/workbench/local/settings.sh"
+                _bitwarden_flatpak_install
+                return $?
+            fi
+            _bitwarden_native_install
+            ;;
+        flatpak)
+            if ! command -v flatpak >/dev/null 2>&1 || ! _bitwarden_flathub_configured; then
+                log_error "WORKBENCH_BITWARDEN_SOURCE=flatpak needs flatpak with the Flathub remote. With workbench-desktop: wb tools install flatpak"
+                return 1
+            fi
+            _bitwarden_flatpak_install
+            ;;
+        native)
+            _bitwarden_native_install
+            ;;
+        *)
+            log_error "WORKBENCH_BITWARDEN_SOURCE must be auto, flatpak or native (got '${source}')"
+            return 1
+            ;;
+    esac
+}
+
+# _bitwarden_update_route <route>
+# Updates one existing install in place, through the route it came from.
+_bitwarden_update_route() {
+    local route="$1"
+    case "${route}" in
+        flatpak-user|flatpak-system)
+            # The polkit step runs on updates too, so an install from before
+            # D148 (or one made by hand) gets biometric unlock as well.
+            flatpak update -y "--${route#flatpak-}" "${_BITWARDEN_FLATPAK_ID}" || return 1
+            _bitwarden_flatpak_polkit
+            ;;
+        deb)
+            _bitwarden_install_deb
+            ;;
+        rpm)
+            _bitwarden_install_rpm
+            ;;
+        appimage)
+            _bitwarden_install_appimage
+            ;;
+        aur)
+            if command -v yay &>/dev/null && [[ "${WORKBENCH_ALLOW_AUR:-false}" == "true" ]]; then
+                yay -S --noconfirm "${_BITWARDEN_AUR_NAME}"
+            else
+                log_info "Bitwarden is installed from the AUR and AUR installs are off (WORKBENCH_ALLOW_AUR). To update it: yay -S ${_BITWARDEN_AUR_NAME}"
+            fi
+            ;;
+        cask)
+            brew upgrade --cask bitwarden
+            ;;
+        snap)
+            log_info "Bitwarden is installed as a snap. snapd updates it; nothing to do here."
+            ;;
+        pacman)
+            log_info "Bitwarden comes from Arch's repositories. A system update (pacman -Syu) updates it; nothing to do here."
+            ;;
+        app)
+            log_info "Bitwarden.app isn't managed by Homebrew (Mac App Store, or installed by hand). It updates itself; nothing to do here."
+            ;;
+        *)
+            log_error "Bitwarden: unknown install route '${route}'"
+            return 1
+            ;;
+    esac
+}
+
+install-bitwarden() {
+    log_info "Installing or updating Bitwarden..."
+    [[ -z "${PACKAGE_MANAGER:-}" ]] && { detect-package-manager || return 1; }
+
+    local routes route count=0 failed=0
+    routes="$(_bitwarden_routes)"
+
+    if [[ -z "${routes}" ]]; then
+        _bitwarden_fresh_install || return 1
+        log_info "Bitwarden installation complete"
+        return 0
+    fi
+
+    # Route names are single words, so word-splitting the list is safe. A
+    # `while read` over a here-doc would let flatpak/dnf/yay read the rest
+    # of the list from stdin.
+    # shellcheck disable=SC2086
+    set -- ${routes}
+    count=$#
+    if [[ "${count}" -gt 1 ]]; then
+        log_warn "Bitwarden is installed ${count} ways ($*). Updating each; remove the ones you don't use."
+    fi
+    for route in "$@"; do
+        log_info "Bitwarden: updating the ${route} install"
+        _bitwarden_update_route "${route}" || failed=$((failed + 1))
+    done
+    if [[ "${failed}" -gt 0 ]]; then
+        log_error "Bitwarden: ${failed} of ${count} updates failed"
+        return 1
+    fi
+    log_info "Bitwarden update complete"
+}
 
 # ── Bitwarden CLI (bw) install ────────────────────────────────────────────────
 # This is the headless CLI tool, separate from the Bitwarden desktop app.

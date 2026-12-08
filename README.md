@@ -59,7 +59,7 @@ wb add security
 |---|---|---|
 | `cosign` | Release binary checked against the SHA-256 GitHub publishes for it (cosign's checksums file as a fallback). | Homebrew |
 | `trivy` | Aqua's rpm or deb repository, with the repository key pinned (`825AD9036F7C850E6A6FED4935B8ACA44FD9CA9F`); the rpm repository is limited to the `trivy` package. | Homebrew |
-| `bitwarden` | `.deb`/`.rpm`/AppImage checked against the SHA-256 GitHub publishes; Flathub where Flatpak is the route. On Arch, the AppImage, or the AUR `bitwarden-bin` package with `yay` only when `WORKBENCH_ALLOW_AUR=true`. | Homebrew cask |
+| `bitwarden` | Flathub when flatpak and a Flathub remote are already set up (and then the polkit policy for biometric unlock); otherwise the `.deb`/`.rpm`/AppImage checked against the SHA-256 GitHub publishes. On Arch without Flathub, the AppImage, or the AUR `bitwarden-bin` package with `yay` only when `WORKBENCH_ALLOW_AUR=true`. An existing install is updated the way it was installed. | Homebrew cask |
 | `bw-cli` | npm (`@bitwarden/cli`), or the release zip checked against the SHA-256 GitHub publishes. | Homebrew |
 | `1password` | 1Password's rpm/deb/zypper repository with its key pinned (`3FEF9748469ADBE15DA7CA80AC2D62742012EA22`), plus the pinned debsig keyring on Debian; Flathub on other distros. On Arch, only with `WORKBENCH_ALLOW_AUR=true`: the AUR `1password` package (`yay`, or `makepkg`), verified by makepkg's own `validpgpkeys` check of 1Password's signature, so the 1Password key must be in your keyring. Without the opt-in it prints the command to run and fails. | Homebrew cask |
 | `op-cli` | The same pinned 1Password repositories; on other distros, the CLI zip, installed only if its `op.sig` verifies (`gpgv`) against the pinned 1Password key. | Homebrew cask |
@@ -76,6 +76,35 @@ and then installed as root, so installers use them only when you opt in
 ```sh
 WORKBENCH_ALLOW_AUR=true
 ```
+
+### Bitwarden desktop
+
+`wb tools install bitwarden` updates Bitwarden the way it is already
+installed, whether that is Flathub, the `.deb`/`.rpm`, the AppImage or the
+AUR. It never adds a second copy. Snap installs, Arch's own `bitwarden`
+package and a `Bitwarden.app` that Homebrew doesn't manage are left to
+their own updaters. If Bitwarden is installed more than one way, the
+installer says so and updates each. Remove the copies you don't use.
+
+On a new Linux install, Flathub is used when flatpak and a Flathub remote
+are set up (`wb tools install flatpak`, from `workbench-desktop`, sets
+both up). To choose, in `~/.config/workbench/local/settings.sh`:
+
+```sh
+WORKBENCH_BITWARDEN_SOURCE=native   # or: flatpak, auto (the default)
+```
+
+To switch an existing install, uninstall it first, then run
+`wb tools install bitwarden`.
+
+**Biometric unlock with the Flatpak.** The app needs a polkit policy that
+its sandbox can't install, so the installer installs it as root:
+`/usr/share/polkit-1/actions/com.bitwarden.Bitwarden.policy`, the same file
+the app writes for native installs. It is skipped if polkit already has the
+action. In the app you still turn on Settings → Security → "Unlock with
+system authentication", and unlock once with your master password or PIN
+after each start. The snap has no polkit access, so biometric unlock isn't
+available there.
 
 ## SonarQube tools
 

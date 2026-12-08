@@ -4,6 +4,26 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **`wb tools list --status` and `wb tools upgrade` see Bitwarden desktop.**
+  New `installed-bitwarden` recognises Flathub (either scope), snap, the
+  `.deb`/`.rpm`, the AUR and Arch packages, the AppImage, and the Homebrew
+  cask or another `Bitwarden.app` on macOS (workbench-core D148).
+- **Biometric unlock for the Flathub app.** After a Flathub install or update
+  the installer adds Bitwarden's polkit policy, which the sandboxed app can't
+  add itself.
+
+### Changed
+
+- **Bitwarden prefers Flathub wherever flatpak and a Flathub remote are set
+  up, on every distro, not only Fedora.** `WORKBENCH_BITWARDEN_SOURCE=native`
+  keeps the release package. An existing install is updated the way it was
+  installed and never gets a second copy. Flatpak installs are scoped (user,
+  then system), and the installer no longer adds a Flathub remote itself.
+  Administrator rights are needed only for the `.deb`/`.rpm` and the polkit
+  policy.
+
 ## [1.2.1] - 2026-11-29
 
 ### Changed
