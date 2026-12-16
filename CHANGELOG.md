@@ -4,6 +4,8 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-16
+
 ### Fixed
 
 - **The TPM2 device check, the 1Password and Sonar Scanner version checks, and
