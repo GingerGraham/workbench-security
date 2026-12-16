@@ -4,6 +4,14 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The TPM2 device check, the 1Password and Sonar Scanner version checks, and
+  the LUKS token-type check could report a match as missing on a busy machine.**
+  They passed text to `grep -q` through a pipe, which under `pipefail` fails at
+  random when `grep` exits before the text is fully written. They now give
+  `grep` the text directly.
+
 ## [1.3.1] - 2026-12-08
 
 ### Changed

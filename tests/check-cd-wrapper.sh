@@ -89,7 +89,7 @@ ${body}" 2>&1
 
 assert_no_markers() {
     local label="$1" output="$2"
-    if printf '%s\n' "${output}" | grep -Eq "${MARKERS_RE}"; then
+    if grep -Eq "${MARKERS_RE}" <<< "${output}"; then
         fail "${label}: a host alias or wrapper ran or was baked into a function:"
         printf '%s\n' "${output}" | grep -E "${MARKERS_RE}" | sort | uniq -c
     else

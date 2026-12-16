@@ -50,7 +50,7 @@ fi
 deb_body="$(awk '/^_trivy-repo-deb\(\) \{/{f=1} f{print} f && /^\}/{exit}' "${INSTALLERS}")"
 if [[ -z "${deb_body}" ]]; then
     fail "_trivy-repo-deb not found"
-elif printf '%s\n' "${deb_body}" | grep -q 'return 0'; then
+elif grep -q 'return 0' <<< "${deb_body}"; then
     fail "_trivy-repo-deb still returns early (an existing trivy.list would skip the pinned keyring)"
 else
     ok "_trivy-repo-deb has no early return, so it runs again when trivy.list exists"
