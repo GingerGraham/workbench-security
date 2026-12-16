@@ -4,6 +4,19 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **`bw-unlock` and `bw-lock`.** `bw-unlock` logs in to or unlocks the
+  Bitwarden CLI, whichever it needs, sets `BW_SESSION` in the shell you are in
+  and syncs. `bw-lock` locks the vault and clears it. Before saving a disk
+  recovery key, `enroll-luks-tpm2` and `rotate-luks-key` now offer to unlock.
+- **On WSL, `op` uses the 1Password app on Windows.** In a workbench shell,
+  `op` runs the Windows CLI, `op.exe`, so it signs in through the app and
+  Windows Hello. Your `OP_*` variables and file paths are carried across.
+  `op run` and `op plugin` are not available this way. `wb tools install
+  op-cli` offers to install `op.exe` with winget. To keep the Linux `op`, put
+  `export WORKBENCH_OP_WSL_MODE=linux` in `settings.sh`.
+
 ## [1.3.2] - 2026-12-16
 
 ### Fixed

@@ -15,6 +15,7 @@ _wb_declare_availability freshclam     clam-update av-update
 _wb_declare_availability sonar-scanner sq
 _wb_declare_availability secret-tool   sonar-token-set sonar-token-get sonar-token-clear
 _wb_declare_availability nc            netcat telnet
+_wb_declare_availability bw            bw-unlock bw-lock
 
 # ── ClamAV aliases ────────────────────────────────────────────────────────────
 if command -v clamscan &>/dev/null; then
@@ -87,6 +88,74 @@ sonar-token-clear() {
         return 1
     fi
     secret-tool clear service "${_sonar_token_service}" account "${_sonar_token_account}"
+}
+
+# ── Bitwarden CLI session ─────────────────────────────────────────────────────
+# `bw` keeps the vault unlocked only for processes that have BW_SESSION. These
+# set and clear it in this shell; it is never written to disk.
+
+# bw-unlock [--no-sync]
+# Logs in or unlocks, whichever the CLI needs, then syncs so that items added
+# elsewhere are there. bw asks for the password and two-step code itself.
+bw-unlock() {
+    local sync=true state key
+    case "${1:-}" in
+        '') ;;
+        --no-sync) sync=false ;;
+        -h|--help) echo "Usage: bw-unlock [--no-sync]"; return 0 ;;
+        *) log_error "bw-unlock: unknown option '$1'. Usage: bw-unlock [--no-sync]"; return 2 ;;
+    esac
+    if ! command -v bw &>/dev/null; then
+        log_error "bw-unlock: Bitwarden CLI (bw) is not installed. Install it with: wb tools install bw-cli"
+        return 1
+    fi
+    if ! _wb_have_tty; then
+        log_error "bw-unlock: needs a terminal, to ask for your password"
+        return 1
+    fi
+
+    # "state", not "status": zsh reserves that name.
+    state="$(bw status 2>/dev/null | sed -n 's/.*"status":"\([^"]*\)".*/\1/p')"
+    case "${state}" in
+        unlocked)
+            log_info "Bitwarden is already unlocked in this shell"
+            return 0
+            ;;
+        unauthenticated)
+            key="$(bw login --raw)" || { log_error "bw-unlock: login failed"; return 1; }
+            ;;
+        locked)
+            key="$(bw unlock --raw)" || { log_error "bw-unlock: unlock failed"; return 1; }
+            ;;
+        *)
+            log_error "bw-unlock: couldn't read the vault's status from 'bw status'"
+            return 1
+            ;;
+    esac
+    if [[ -z "${key}" ]]; then
+        log_error "bw-unlock: bw gave no session key"
+        return 1
+    fi
+    export BW_SESSION="${key}"
+
+    if [[ "${sync}" == true ]] && ! bw sync >/dev/null 2>&1; then
+        log_warn "bw-unlock: 'bw sync' failed, so items changed elsewhere may be missing"
+    fi
+    log_info "Bitwarden unlocked in this shell. Other shells need their own bw-unlock."
+}
+
+# bw-lock — lock the vault and forget this shell's session key.
+bw-lock() {
+    local rc=0
+    if command -v bw &>/dev/null; then
+        bw lock >/dev/null 2>&1 || rc=1
+    fi
+    unset BW_SESSION
+    if [[ ${rc} -ne 0 ]]; then
+        log_warn "bw-lock: 'bw lock' failed. BW_SESSION is cleared from this shell."
+        return 1
+    fi
+    log_info "Bitwarden locked"
 }
 
 # ── Sonar scanner ─────────────────────────────────────────────────────────────

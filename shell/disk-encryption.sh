@@ -568,7 +568,10 @@ _tpm_offer_secret_storage() {
     title="LUKS Recovery Key — ${host} — ${label} — ${uuid:0:8}"
     local have_bw=false have_op=false answer
 
-    command -v bw &>/dev/null && [[ "$(_tpm_bw_status)" == "unlocked" ]] && have_bw=true
+    if command -v bw &>/dev/null; then
+        [[ "$(_tpm_bw_status)" == "unlocked" ]] || _tpm_bw_offer_unlock
+        [[ "$(_tpm_bw_status)" == "unlocked" ]] && have_bw=true
+    fi
     command -v op &>/dev/null && op whoami &>/dev/null 2>&1 && have_op=true
 
     if [[ "${have_bw}" != "true" && "${have_op}" != "true" ]]; then
@@ -589,6 +592,20 @@ _tpm_offer_secret_storage() {
 _tpm_bw_status() {
     [[ -z "${BW_SESSION:-}" ]] && return 0
     bw status 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null
+}
+
+# The vault isn't unlocked: offer to unlock it, or say how.
+_tpm_bw_offer_unlock() {
+    local answer
+    if command -v bw-unlock &>/dev/null && _wb_have_tty; then
+        _read_prompt "  Unlock Bitwarden now, to save the recovery key there? [Y/n]: " answer
+        case "$(_str_lower "${answer}")" in
+            ''|y|yes) bw-unlock ;;
+        esac
+    else
+        log_info "disk-encryption: Bitwarden is locked. To save secrets to it, run: bw-unlock"
+    fi
+    return 0
 }
 
 # _tpm_secret_tmpdir

@@ -1008,8 +1008,96 @@ _op-install-binary() {
     return 0
 }
 
+# ── 1Password CLI on WSL ──────────────────────────────────────────────────────
+# There, `op` in a workbench shell is the Windows op.exe (shell/wsl.sh), so the
+# installer manages that one, through winget, and leaves Linux packages alone.
+
+# True when op.exe is the CLI to manage. Loads the shared finder.
+_op_wsl_managed() {
+    [[ "${WORKBENCH_WSL:-false}" == "true" ]] || return 1
+    if ! command -v _wb_op_resolve &>/dev/null; then
+        # shellcheck source=shell/op-wsl.sh
+        source "${BASH_SOURCE[0]%/*}/op-wsl.sh" || return 1
+    fi
+    _wb_op_wsl_windows_mode
+}
+
+# How to remove a Linux op, for the note below. Never run.
+_op_wsl_remove_hint() {
+    case "$1" in
+        "${HOME}/.local/bin/op") echo "rm ~/.local/bin/op" ;;
+        *)
+            case "${WORKBENCH_DISTRO}" in
+                rhel)   echo "sudo dnf remove 1password-cli" ;;
+                debian) echo "sudo apt remove 1password-cli" ;;
+                suse)   echo "sudo zypper remove 1password-cli" ;;
+                *)      echo "remove the package that owns $1" ;;
+            esac
+            ;;
+    esac
+}
+
+_op-install-wsl() {
+    local action="install" linux_op answer rc output
+    _wb_op_resolve && action="upgrade"
+    local winget_cmd="winget.exe ${action} --id AgileBits.1Password.CLI"
+
+    linux_op="$(_wb_op_linux_path)"
+    if [[ -n "${linux_op}" ]]; then
+        log_info "Workbench shells now use the Windows op.exe. The Linux op at ${linux_op} is only used by scripts started outside them. If you don't need it: $(_op_wsl_remove_hint "${linux_op}")"
+    fi
+
+    if ! command -v winget.exe &>/dev/null; then
+        log_error "winget.exe not found. In Windows PowerShell, run: winget ${action} --id AgileBits.1Password.CLI"
+        return 1
+    fi
+    if ! _wb_have_tty; then
+        log_info "To ${action} the Windows 1Password CLI, run: ${winget_cmd}"
+        [[ "${action}" == "upgrade" ]]
+        return
+    fi
+    _read_prompt "  Run '${winget_cmd}'? [y/N]: " answer
+    case "$(_str_lower "${answer}")" in
+        y|yes) ;;
+        *)
+            log_info "Nothing changed. To do it later: ${winget_cmd}"
+            [[ "${action}" == "upgrade" ]]
+            return
+            ;;
+    esac
+
+    output="$(mktemp)" || return 1
+    winget.exe "${action}" --id AgileBits.1Password.CLI 2>&1 | tee "${output}"
+    rc=${PIPESTATUS[0]}
+    # winget exits non-zero when there is nothing newer.
+    if [[ ${rc} -ne 0 && "${action}" == "upgrade" ]] \
+        && grep -qiE 'no available upgrade|no applicable upgrade|no newer package' "${output}"; then
+        rc=0
+    fi
+    rm -f "${output}"
+    if [[ ${rc} -ne 0 ]]; then
+        log_error "1Password CLI: winget.exe ${action} failed (exit ${rc})"
+        return 1
+    fi
+
+    if _wb_op_resolve; then
+        log_info "1Password CLI for Windows: ${_WB_OP_EXE}"
+    else
+        log_warn "op.exe isn't visible yet. Restart WSL if it isn't found."
+    fi
+    echo
+    echo "  In the 1Password app on Windows:"
+    echo "    Settings → Developer → Integrate with 1Password CLI"
+    echo "  Then, in a new workbench shell:"
+    echo "    op vault list"
+}
+
 install-op-cli() {
     log_info "Installing or updating 1Password CLI (op)..."
+    if _op_wsl_managed; then
+        _op-install-wsl
+        return $?
+    fi
     command -v curl &>/dev/null || { log_error "curl is required"; return 1; }
 
     case "${WORKBENCH_OS}" in
@@ -1050,6 +1138,10 @@ install-op-cli() {
 
 # Mirrors install-op-cli's own final check.
 installed-op-cli() {
+    if _op_wsl_managed; then
+        _wb_op_resolve
+        return
+    fi
     command -v op &>/dev/null
 }
 

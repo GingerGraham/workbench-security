@@ -108,11 +108,26 @@ The snap has no polkit access, so biometric unlock is not available there.
 
 ```sh
 wb tools install bw-cli
-bw login
-export BW_SESSION="$(bw unlock --raw)"
+bw-unlock
 ```
 
-`bw login` signs you in once. `bw unlock --raw` prints a session key, and `BW_SESSION` carries it for the commands that follow in that shell.
+### `bw-unlock` and `bw-lock`
+
+The Bitwarden CLI keeps your vault open only for commands that have a session key in `BW_SESSION`. `bw-unlock` gets one and sets it in the shell you are in:
+
+```sh
+bw-unlock              # log in or unlock, whichever is needed, then sync
+bw-unlock --no-sync    # skip the sync
+bw-lock                # lock the vault and clear BW_SESSION
+```
+
+- `bw` asks for your password and two-step code itself. `bw-unlock` never sees them.
+- It syncs afterwards, so an item you added in the app or on another machine is there.
+- If the vault is already unlocked in this shell, it says so and does nothing.
+- If logging in or unlocking fails, `BW_SESSION` is left as it was.
+- The key is set in this shell only and is never written to disk. Another shell needs its own `bw-unlock`.
+
+Without this module, the same thing by hand is `export BW_SESSION="$(bw unlock --raw)"`.
 
 | System | What is installed |
 |---|---|
@@ -161,9 +176,43 @@ Turn on "Integrate with 1Password CLI" in the desktop app first, so `op` can use
 |---|---|
 | Fedora, RHEL, Debian, Ubuntu, openSUSE | The same pinned 1Password repositories as the app, package `1password-cli`. |
 | macOS | The Homebrew cask `1password-cli`. |
+| WSL | The Windows CLI, through `winget.exe`, after asking you. See [1Password CLI on WSL](#1password-cli-on-wsl). |
 | Any other distro, including Arch | The CLI zip from 1Password, installed to `~/.local/bin/op`, with no root. It is installed **only if its detached signature `op.sig` verifies** with `gpgv` against the pinned 1Password key. A missing signature, a missing `gpgv` (package `gnupg` or `gpgv`) or a failed check stops the install. |
 
 A zip install lacks the `onepassword-cli` group and its setgid permission, so biometric unlock through the desktop app does not work, though `op` itself does. The installer warns about this. To get the full integration, install from a package repository on a distro that has one.
+
+## 1Password CLI on WSL
+
+On WSL, a Linux `op` cannot talk to the 1Password app on Windows. It has its own sign-in and no Windows Hello. So in a workbench shell on WSL, `op` means the Windows CLI, `op.exe`, and so does every workbench command that uses `op`.
+
+```sh
+wb tools install op-cli    # offers: winget.exe install --id AgileBits.1Password.CLI
+op vault list
+```
+
+Then, in the 1Password app on Windows: Settings, Developer, turn on "Integrate with 1Password CLI".
+
+What happens when you run `op`:
+
+- `op.exe` is found on your `PATH`, or where winget or the 1Password installer put it.
+- Your exported `OP_*` variables, such as `OP_FORMAT` and `OP_SERVICE_ACCOUNT_TOKEN`, are passed to it. WSL does not pass them to Windows programs by itself.
+- Linux paths given to `--template`, `--out-file` (`-o`), `--in-file` (`-i`), `--env-file`, and the file of `document create` and `document edit`, are translated to Windows paths. Nothing else is rewritten.
+
+The limits:
+
+- **No `op run`.** It would start your command on Windows, not in WSL. Use `op read` or `op inject`.
+- **No shell plugins** (`op plugin`). They wrap Windows programs.
+- **Scripts started outside a workbench shell use the distro's Linux `op`**, on purpose. That `op` signs in on its own, or uses `OP_SERVICE_ACCOUNT_TOKEN`.
+
+If `op.exe` is not found and a Linux `op` is installed, the Linux one runs, with a warning. If you already have your own `op` alias or function, it is left in place, with a warning.
+
+To keep `op` as the Linux CLI everywhere, add this to `settings.sh`, with `export` so that `wb tools` sees it too, then open a new shell:
+
+```sh
+export WORKBENCH_OP_WSL_MODE=linux    # the default is: windows
+```
+
+The installer never removes a Linux `op` you already have. It tells you the command if you want to.
 
 ## AUR packages on Arch
 
