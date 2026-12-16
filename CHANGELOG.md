@@ -4,6 +4,8 @@ All notable changes to `workbench-security` are documented here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
 ### Added
 
 - **`bw-unlock` and `bw-lock`.** `bw-unlock` logs in to or unlocks the
