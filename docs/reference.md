@@ -6,6 +6,9 @@ Every function, alias, installer, setting and file this module provides. Functio
 
 | Function | What it does | Explained in |
 |---|---|---|
+| `bw-unlock [--no-sync]` | Logs in to or unlocks Bitwarden and sets `BW_SESSION` in this shell. Defined; listed while `bw` exists. | [Password managers](password-managers.md#bw-unlock-and-bw-lock) |
+| `bw-lock` | Locks the Bitwarden vault and clears `BW_SESSION`. | [Password managers](password-managers.md#bw-unlock-and-bw-lock) |
+| `op` | On WSL only: runs the Windows 1Password CLI, `op.exe`. | [Password managers](password-managers.md#1password-cli-on-wsl) |
 | `enroll-luks-tpm2 [--with-pin]` | Adds TPM2 unlock to a LUKS2 disk. Creates a recovery key if the disk has none. | [Disk encryption](disk-encryption.md#enroll-luks-tpm2) |
 | `rotate-luks-key [--with-pin]` | Replaces the disk's passphrase, then offers to re-enrol TPM2. | [Disk encryption](disk-encryption.md#rotate-luks-key) |
 | `sonar-token-set` | Stores a SonarQube token in the keyring. Defined while `secret-tool` exists. | [SonarQube](sonarqube.md#sonar-token-set) |
@@ -45,7 +48,7 @@ Run installers with `wb tools install <name>`. Running the command again upgrade
 | `bitwarden` | The Bitwarden desktop app | Depends on the route. Flathub, a package, a checked AppImage, or a Homebrew cask. | [Password managers](password-managers.md#bitwarden-desktop) |
 | `bw-cli` | `bw`, the Bitwarden CLI | npm, with no check added by workbench. Otherwise a **checked** zip. | [Password managers](password-managers.md#bitwarden-cli) |
 | `1password` | The 1Password desktop app | A package from 1Password's repository, with a pinned key. | [Password managers](password-managers.md#1password-desktop-app) |
-| `op-cli` | `op`, the 1Password CLI | A package with a pinned key, or a zip whose signature is verified. | [Password managers](password-managers.md#1password-cli) |
+| `op-cli` | `op`, the 1Password CLI. On WSL, the Windows `op.exe`. | A package with a pinned key, or a zip whose signature is verified. On WSL, winget's own checks. | [Password managers](password-managers.md#1password-cli) |
 | `sonar-scanner` | SonarScanner CLI | **Checked** on Linux, against the checksum Sonar publishes beside it. Homebrew on macOS. | [SonarQube](sonarqube.md#sonar-scanner) |
 | `sonar` | The SonarQube CLI | **Unverified.** | [SonarQube](sonarqube.md#sonar) |
 | `secret-tool` | libsecret's `secret-tool`, on Linux | A distro package. | [SonarQube](sonarqube.md#secret-tool) |
@@ -58,11 +61,12 @@ Settings for this module go in `settings.sh` (`wb settings edit`). A setting tha
 
 | Name | Default | Effect | Where to set it |
 |---|---|---|---|
+| `WORKBENCH_OP_WSL_MODE` | `windows` | On WSL, what `op` means: `windows` for `op.exe`, `linux` for a Linux `op`. See [Password managers](password-managers.md#1password-cli-on-wsl). | `settings.sh`, with `export` |
 | `WORKBENCH_BITWARDEN_SOURCE` | `auto` | Where a new Linux install of the Bitwarden desktop app comes from: `auto`, `flatpak` or `native`. See [Password managers](password-managers.md#which-source-a-new-install-uses). | `settings.sh` |
 | `WORKBENCH_ALLOW_AUR` | `false` | Lets installers use AUR packages on Arch. Off because an AUR package is an unreviewed build script. See [Password managers](password-managers.md#aur-packages-on-arch). | `settings.sh` |
 | `SONAR_SCANNER_VERSION` | the latest release | The scanner release `wb tools install sonar-scanner` installs, such as `8.4.0.16527`. | Before the command |
 | `SONAR_HOST_URL` | unset | The SonarQube server. The scanner reads it. Nothing in this module sets it. | `settings.sh` |
-| `BW_SESSION` | unset | A Bitwarden session key from `bw unlock --raw`. When it is set and the vault is unlocked, a new disk recovery key is offered to Bitwarden. | Your shell, per session |
+| `BW_SESSION` | unset | A Bitwarden session key, set by `bw-unlock`. A new disk recovery key is offered to Bitwarden once the vault is unlocked. | Your shell, per session |
 | `TMPDIR` | `/tmp` | Where the disk commands put their short-lived files when `/dev/shm` is not usable. | Your environment |
 | `XDG_DATA_HOME` | `~/.local/share` | Where the SonarScanner and SonarQube CLI installs go. | Your environment |
 
@@ -71,6 +75,8 @@ Settings for this module go in `settings.sh` (`wb settings edit`). A setting tha
 | Name | When | Value |
 |---|---|---|
 | `SONAR_TOKEN` | Only inside the one `sonar-scanner` process that `sq` starts | The token from the keyring |
+| `BW_SESSION` | After `bw-unlock`, until `bw-lock` or the shell ends | The session key from `bw` |
+| `WSLENV` | On WSL, only for the one `op.exe` process that `op` starts | Your `WSLENV`, plus each exported `OP_*` name |
 
 ## Files
 

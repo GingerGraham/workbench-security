@@ -82,6 +82,7 @@ run_fixture() {
         XDG_CONFIG_HOME="${XDG_CONFIG_HOME}" \
         XDG_CACHE_HOME="${XDG_CACHE_HOME}" \
         WORKBENCH_OS="${FIXTURE_OS:-Linux}" \
+        WORKBENCH_WSL="${FIXTURE_WSL:-false}" \
         PATH="${STUBS}:${PATH}" \
         bash -c ". '${WORK}/host-wrappers.sh'
 ${body}" 2>&1
@@ -118,8 +119,11 @@ for file in "${REPO_ROOT}"/shell/*.sh "${REPO_ROOT}"/shell/completions/*.sh; do
     rel="${file#"${REPO_ROOT}"/}"
     FIXTURE_OS=Linux
     [[ "${rel}" == "shell/macos.sh" ]] && FIXTURE_OS=Mac
+    FIXTURE_WSL=false
+    [[ "${rel}" == "shell/wsl.sh" ]] && FIXTURE_WSL=true
     OUT="$(source_and_dump "${file}")"
     FIXTURE_OS=Linux
+    FIXTURE_WSL=false
     assert_no_markers "sourcing ${rel}" "${OUT}"
     # A file that defines functions must have defined some here, or the
     # check above looked at nothing.

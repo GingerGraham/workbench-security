@@ -5,9 +5,11 @@
 # disk encryption management. Meaningless standalone — depends on
 # workbench-core's loader and Core API.
 #
-# shell/macos.sh is a platform-tier file: core sources it only on macOS,
-# where it supplies a Keychain-backed `secret-tool` (libsecret has no
-# macOS counterpart).
+# shell/macos.sh and shell/wsl.sh are platform-tier files: core sources the
+# first only on macOS, where it supplies a Keychain-backed `secret-tool`
+# (libsecret has no macOS counterpart), and the second only on WSL, where it
+# points `op` at the Windows 1Password CLI. shell/op-wsl.sh is not registered:
+# wsl.sh and installers.sh source it from beside themselves.
 #
 # No deploy: entries — the Python PTY-capture worker (workers/) is read
 # directly out of this module's own fetched snapshot by
@@ -33,6 +35,8 @@ register:
     - src: shell/disk-encryption.sh
       tier: lazy
     - src: shell/macos.sh
+      tier: platform
+    - src: shell/wsl.sh
       tier: platform
   installers:
     - src: shell/installers.sh

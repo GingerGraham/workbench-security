@@ -24,6 +24,7 @@ New to workbench? Start with [Getting started](https://github.com/GingerGraham/w
 
 ```sh
 wb tools install bw-cli        # the Bitwarden command-line tool (or op-cli for 1Password)
+bw-unlock                      # log in or unlock Bitwarden in this shell
 wb tools install trivy cosign  # a vulnerability scanner, and a signature checker
 av-home                        # scan /home with ClamAV, if ClamAV is installed
 sonar-token-set                # keep a SonarQube token in your keyring (needs secret-tool)
@@ -38,7 +39,7 @@ enroll-luks-tpm2 --with-pin    # TPM2 unlock plus a PIN, for each LUKS2 disk you
 
 ### Password managers
 
-Installers for the Bitwarden desktop app and CLI, and the 1Password desktop app and CLI. A Bitwarden install is updated the way it was installed and never duplicated. See [Password managers](docs/password-managers.md).
+Installers for the Bitwarden desktop app and CLI, and the 1Password desktop app and CLI. A Bitwarden install is updated the way it was installed and never duplicated. `bw-unlock` opens your Bitwarden vault for the shell you are in. On WSL, `op` uses the 1Password app on Windows. See [Password managers](docs/password-managers.md).
 
 ### SonarQube
 
