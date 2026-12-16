@@ -968,7 +968,7 @@ _op-install-binary() {
         | head -1)"
     # The version is interpolated into a download URL: accept only a plain
     # dotted number, so a malformed or hostile page cannot steer the URL.
-    printf '%s' "${version}" | grep -Eq '^[0-9]+(\.[0-9]+)*$' || version=""
+    grep -Eq '^[0-9]+(\.[0-9]+)*$' <<< "${version}" || version=""
     if [[ -z "${version}" ]]; then
         log_error "op: could not determine latest version — install via package manager instead (wb tools install op-cli handles this automatically on known distros)"
         return 1
@@ -1223,12 +1223,12 @@ _sonar_scanner_install_archive() {
     platform="$(_sonar_scanner_platform)" || return 1
     if [[ -n "${SONAR_SCANNER_VERSION:-}" ]]; then
         ver="${SONAR_SCANNER_VERSION}"
-        printf '%s' "${ver}" | grep -Eq '^[0-9]+(\.[0-9]+){3}$' \
+        grep -Eq '^[0-9]+(\.[0-9]+){3}$' <<< "${ver}" \
             || { log_error "sonar-scanner: SONAR_SCANNER_VERSION must look like 8.4.0.16527, not '${ver}'"; return 1; }
     else
         ver="$(_sonar_scanner_latest_version)" \
             || { log_error "sonar-scanner: could not look up the latest version (network?)"; return 1; }
-        printf '%s' "${ver}" | grep -Eq '^[0-9]+(\.[0-9]+){3}$' \
+        grep -Eq '^[0-9]+(\.[0-9]+){3}$' <<< "${ver}" \
             || { log_error "sonar-scanner: unexpected latest version '${ver}' — pin one with SONAR_SCANNER_VERSION"; return 1; }
     fi
     log_info "sonar-scanner: version ${ver} (${platform})"

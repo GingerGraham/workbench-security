@@ -220,7 +220,7 @@ _tpm_require_tools() {
 _tpm_check_tpm2_device() {
     local tpm2_list
     tpm2_list="$(systemd-cryptenroll --tpm2-device=list 2>/dev/null)"
-    if [[ -z "${tpm2_list}" ]] || ! echo "${tpm2_list}" | grep -q '/dev/tpm'; then
+    if [[ -z "${tpm2_list}" ]] || ! grep -q '/dev/tpm' <<< "${tpm2_list}"; then
         log_error "enroll-luks-tpm2: no usable TPM2 device found"
         return 1
     fi
@@ -248,9 +248,10 @@ _tpm_find_luks_devices() {
 # for idempotency and for --wipe-slot=<type>, so it's what this module keys
 # off of throughout.
 _tpm_has_token_type() {
-    local device_path="$1" token_type="$2" listing
+    local device_path="$1" token_type="$2" listing types
     listing="$(sudo systemd-cryptenroll "${device_path}" 2>/dev/null)"
-    echo "${listing}" | awk 'NR>1{print $2}' | grep -qx "${token_type}"
+    types="$(awk 'NR>1{print $2}' <<< "${listing}" || true)"
+    grep -qx "${token_type}" <<< "${types}"
 }
 
 # _tpm_tpm2_pin_state <device>
