@@ -19,7 +19,9 @@ check_no=0
 ok()   { check_no=$((check_no + 1)); echo "OK:   [$check_no] $*"; }
 fail() { check_no=$((check_no + 1)); echo "FAIL: [$check_no] $*"; FAILED=$((FAILED + 1)); }
 
-WORK="$(mktemp -d)"
+# The physical path: on macOS mktemp answers under /var, a link to /private/var,
+# and a new shell's $PWD is the latter.
+WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "${WORK}"' EXIT
 export CDRIVE="${WORK}/c"
 export RECORD="${WORK}/record"
