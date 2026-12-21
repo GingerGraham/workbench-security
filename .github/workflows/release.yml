@@ -50,18 +50,21 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # Lint, scans and the Linux jobs only: the PR that brought the code to main
+  # ran every platform (workbench-core docs/decisions-log.md D167, D178).
   ci:
     name: ci
     needs: guard
     if: needs.guard.outputs.proceed == 'true'
-    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.37.5
+    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.40.2
     with:
       module_name: security
+      platforms: linux
 
   release:
     needs: [guard, ci]
     if: needs.guard.outputs.proceed == 'true' && needs.ci.result == 'success'
-    uses: GingerGraham/workbench-core/.github/workflows/module-release.yml@v2.37.5
+    uses: GingerGraham/workbench-core/.github/workflows/module-release.yml@v2.40.2
     with:
       bump_type: ${{ github.event.inputs.bump_type || '' }}
       reason: ${{ github.event.inputs.reason || '' }}
