@@ -130,7 +130,9 @@ A change that adds, removes or changes a function, alias, installer or setting u
 
 If this module has a `tests/` suite, run its `check-*.sh` scripts
 directly before pushing — `module-ci.yml` runs the same suite on
-`ubuntu-latest` and `macos-latest`. Validate the manifest with
+`ubuntu-latest` and `macos-latest`. A pull request that changes only
+documentation, and every run on `main`, runs `ubuntu-latest` only.
+Validate the manifest with
 `lib/manifest/validate.sh` from a `workbench-core` checkout (or let CI
 do it for you).
 
