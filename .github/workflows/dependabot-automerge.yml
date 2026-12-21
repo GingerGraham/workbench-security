@@ -16,4 +16,4 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: GingerGraham/workbench-core/.github/workflows/module-dependabot-automerge.yml@v2.37.5
+    uses: GingerGraham/workbench-core/.github/workflows/module-dependabot-automerge.yml@v2.40.2
