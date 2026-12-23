@@ -1,0 +1,27 @@
+name: Release candidate
+
+# By hand, from a pull request's branch: Actions tab, or
+#   gh workflow run release-candidate.yml --ref <branch>
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    permissions:
+      contents: read
+    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.48.0
+    with:
+      module_name: security
+
+  candidate:
+    needs: ci
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: GingerGraham/workbench-core/.github/workflows/module-release-candidate.yml@v2.48.0
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

@@ -51,6 +51,11 @@ as the first time you check the title.
       `CHANGELOG.md`: a clean merge can leave your entry inside the
       version that was just released (stale-base check in
       `workbench-core`'s `docs/release-process.md`).
+- [ ] If the title's type releases (`feat`, `fix`, `perf` or `!`), it
+      matches the branch's highest-severity commit, the PR opens as a
+      draft, and a release candidate is cut from the branch
+      (`CONTRIBUTING.md`, "Release candidates"). The candidate's version
+      comes from the commits and the release's from the title.
 
 Full mechanics live in `workbench-core`'s `docs/release-process.md` and
-`docs/decisions-log.md` (D40, D47, D57).
+`docs/decisions-log.md` (D40, D47, D57, D188, D189).

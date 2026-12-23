@@ -136,6 +136,35 @@ Validate the manifest with
 `lib/manifest/validate.sh` from a `workbench-core` checkout (or let CI
 do it for you).
 
+### Release candidates
+
+A merge to `main` that carries a `feat`, `fix`, `perf` or `!` is
+released straight away. To let people try a change first, cut a release
+candidate from your branch when you open the PR:
+
+1. Merge `main` into your branch. A branch that would release as a
+   version that is already out can't have a candidate.
+2. Title the PR with the type of your branch's highest-severity commit,
+   and `!` if any commit is breaking. The candidate's version comes from
+   your commits and the release's from the title, so a mismatch is
+   refused.
+3. Open the PR as a **draft**, and write "Pending" under "Release
+   candidate" in the description.
+4. Start the candidate: `gh workflow run release-candidate.yml --ref
+   <your-branch>`, or **Actions → Release candidate → Run workflow** on
+   your branch. It runs this module's full CI on every platform, then
+   publishes `vX.Y.Z-rc.N` as an immutable pre-release.
+5. The workflow comments the candidate and its link on your PR. Copy the
+   link into "Release candidate", newest first.
+6. Testers run `wb track security --rc`, and `wb track security --latest`
+   to go back. After a change that needs testing again, cut another
+   candidate; each one counts up (`-rc.2`, `-rc.3`).
+7. Once a candidate has been tried, mark the PR ready for review. Merging
+   it releases `vX.Y.Z`, and everyone on `--rc` moves to it by themselves.
+
+A PR that wouldn't release (`docs`, `chore`, `ci`, `test`, `refactor`,
+`build`) opens as a normal PR, with "None: nothing here releases".
+
 ### Bash 3.2 compatibility
 
 Everything under `shell/`, `tests/` must run under Bash 3.2:
