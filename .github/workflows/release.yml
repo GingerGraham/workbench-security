@@ -56,7 +56,7 @@ jobs:
     name: ci
     needs: guard
     if: needs.guard.outputs.proceed == 'true'
-    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.40.2
+    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.48.0
     with:
       module_name: security
       platforms: linux
@@ -64,7 +64,7 @@ jobs:
   release:
     needs: [guard, ci]
     if: needs.guard.outputs.proceed == 'true' && needs.ci.result == 'success'
-    uses: GingerGraham/workbench-core/.github/workflows/module-release.yml@v2.40.2
+    uses: GingerGraham/workbench-core/.github/workflows/module-release.yml@v2.48.0
     with:
       bump_type: ${{ github.event.inputs.bump_type || '' }}
       reason: ${{ github.event.inputs.reason || '' }}
