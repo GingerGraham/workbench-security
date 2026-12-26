@@ -9,11 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: ci
+  check:
     permissions:
       contents: read
-    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.48.0
+      pull-requests: read
+    uses: GingerGraham/workbench-core/.github/workflows/module-release-candidate.yml@v2.48.1
+    with:
+      check_only: true
+
+  ci:
+    name: ci
+    needs: check
+    permissions:
+      contents: read
+    uses: GingerGraham/workbench-core/.github/workflows/module-ci.yml@v2.48.1
     with:
       module_name: security
 
@@ -22,6 +31,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: GingerGraham/workbench-core/.github/workflows/module-release-candidate.yml@v2.48.0
+    uses: GingerGraham/workbench-core/.github/workflows/module-release-candidate.yml@v2.48.1
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
