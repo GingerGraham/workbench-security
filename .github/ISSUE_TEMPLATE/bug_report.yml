@@ -1,38 +1,72 @@
 name: Bug report
-description: Report unexpected behaviour in workbench-security
+description: Something in workbench-security doesn't work the way you expected
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report this. If this looks like an
-        install/sync issue rather than something specific to this module,
-        workbench-core's [troubleshooting guide](https://github.com/GingerGraham/workbench-core/blob/main/docs/guide/troubleshooting.md)
-        is worth a quick check first.
-  - type: input
-    id: module-version
+        Thanks for reporting this.
+
+        If the problem is with installing, updating or loading workbench itself, rather than with this module's commands, check workbench-core's [troubleshooting guide](https://github.com/GingerGraham/workbench-core/blob/main/docs/guide/troubleshooting.md) first. If that doesn't help, [report it on workbench-core](https://github.com/GingerGraham/workbench-core/issues/new/choose) instead.
+  - type: dropdown
+    id: area
     attributes:
-      label: workbench-security version
-      description: Output of `wb module info security`
-    validations:
-      required: true
-  - type: input
-    id: core-version
-    attributes:
-      label: workbench-core version
-      description: Output of `wb version`
+      label: Which part of the module?
+      description: Pick the closest. "Something else" is fine.
+      options:
+        - Disk encryption (LUKS2 and TPM2)
+        - Password managers (Bitwarden, 1Password)
+        - SonarQube
+        - Scanners and signing (ClamAV, trivy, cosign)
+        - Aliases
+        - Documentation
+        - This repository's CI and releases
+        - Something else
     validations:
       required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, in order. Leave this empty if it happened by itself, for example when a shell started.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: |
+        Paste what the command printed. For more detail, run `export WORKBENCH_DEBUG=true`, run the command again, then `unset WORKBENCH_DEBUG`.
+
+        Remove anything private before you paste: names, email addresses, hostnames, key IDs and tokens.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: wb-status
+    attributes:
+      label: Output of wb status
+      description: This shows your workbench-core version and the version of every module you have. If `wb` doesn't run, say so, and how far the install got.
+      render: shell
+    validations:
+      required: true
   - type: dropdown
     id: os-family
     attributes:
       label: Operating system
-      description: The OS you ran it on. For WSL2 or a container, pick the distro running inside it.
+      description: For WSL2 or a container, pick the distribution running inside it.
       options:
         - Fedora / RHEL family (Fedora, RHEL, CentOS Stream, Rocky, Alma)
         - Debian / Ubuntu family (Debian, Ubuntu, Linux Mint, Pop!_OS)
-        - Arch family (Arch, Manjaro, EndeavourOS, CachyOS)
+        - Arch family (Arch, Omarchy, Manjaro, EndeavourOS, CachyOS, Garuda)
         - SUSE family (openSUSE Tumbleweed or Leap, SLE)
         - Other Linux
         - macOS
@@ -42,15 +76,14 @@ body:
     id: distro-version
     attributes:
       label: Distribution and version
-      description: Exact distro and release, e.g. from `/etc/os-release` (`PRETTY_NAME`) or `sw_vers` on macOS.
+      description: "`PRETTY_NAME` from `/etc/os-release`, or the output of `sw_vers` on macOS."
       placeholder: "Fedora Linux 43 (Workstation Edition)"
     validations:
       required: false
   - type: dropdown
     id: environment
     attributes:
-      label: Environment
-      description: Where it was running.
+      label: Where was it running?
       options:
         - Directly on the OS (physical machine or VM)
         - Container
@@ -58,29 +91,14 @@ body:
       default: 0
     validations:
       required: true
-  - type: textarea
-    id: what-happened
+  - type: dropdown
+    id: shell
     attributes:
-      label: What happened?
-      description: What you expected to happen too, if it's not obvious.
+      label: Shell
+      description: The shell you ran the command in.
+      options:
+        - bash
+        - zsh
+        - Not run from a shell (a background update, a script or an IDE)
     validations:
       required: true
-  - type: textarea
-    id: repro
-    attributes:
-      label: Steps to reproduce
-    validations:
-      required: false
-  - type: textarea
-    id: logs
-    attributes:
-      label: Relevant output
-      description: Re-run with `WORKBENCH_DEBUG=true` if you can, and paste the relevant portion. This renders as a code block automatically.
-      render: shell
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Checklist
-      options:
-        - label: I checked workbench-core's troubleshooting guide first, if this looked like an install/sync issue
-          required: false
