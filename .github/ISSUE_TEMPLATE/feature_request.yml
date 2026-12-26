@@ -1,45 +1,45 @@
 name: Feature request
-description: Propose new behaviour or a change to existing behaviour
+description: Suggest something workbench-security should do, or do differently
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Say what you're trying to do. A rough idea is fine. You don't need a design.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the module?
+      description: Pick the closest. "Something else" is fine.
+      options:
+        - Disk encryption (LUKS2 and TPM2)
+        - Password managers (Bitwarden, 1Password)
+        - SonarQube
+        - Scanners and signing (ClamAV, trivy, cosign)
+        - Aliases
+        - Documentation
+        - This repository's CI and releases
+        - Something else
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
-      label: Problem / motivation
-      description: What can't you do today, or what's awkward?
+      label: What are you trying to do?
+      description: What can't you do today, or what's awkward about how it works now?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Proposed solution
+      label: What would you like to happen?
+      description: Describe it from your side, for example the command you'd run and what you'd see. Leave this empty if you're not sure.
     validations:
-      required: true
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area
-      options:
-        - Aliases / shell functions
-        - Installer (install-<tool> functions)
-        - Manifest (register/deploy entries)
-        - Docs (README)
-        - CI / release automation
-        - Other
-    validations:
-      required: true
+      required: false
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
-      description: Optional.
+      label: Anything you've tried or considered instead?
     validations:
       required: false
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Checklist
-      options:
-        - label: I checked workbench-core's decisions log — this isn't already a settled (or deliberately rejected) decision
-          required: true
